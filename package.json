@@ -1,0 +1,6 @@
+{
+  "name": "composition-vs-regular-tax-decider",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "test": "node --test" }
+}

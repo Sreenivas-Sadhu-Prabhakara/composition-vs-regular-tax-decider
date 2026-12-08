@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+  <title>Composition vs regular tax decider · Open MSME</title>
+  <meta name="description" content="Compare the GST Composition Scheme against regular GST (India), or percentage tax against VAT (Philippines), on your own turnover, buyer mix and input costs — including the input credit you lose. Runs entirely in your browser.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Composition vs regular tax decider · Open MSME">
+  <meta property="og:description" content="Enter turnover, B2B share and input costs: see which regime leaves you more money, and the B2B share where the answer flips.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/accent.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">
+        <span class="dot"></span><b>Open MSME</b><span class="tag">composition vs regular</span>
+      </a>
+      <span class="sp"></span>
+      <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+      <button class="themer" data-themer type="button">Theme</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="eyebrow">Finance &amp; tax · India &amp; Philippines</div>
+        <h1>Composition vs regular tax decider</h1>
+        <p class="lede">A flat rate on turnover looks cheaper until you count the input credit you give up and the buyers who walk away. Put in your own figures and see which regime leaves you more money.</p>
+        <div class="who">
+          <span class="pill">Sub-threshold small businesses</span>
+          <span class="pill">New registrants</span>
+          <span class="pill reg">Nothing leaves your browser</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <div class="cols calc">
+        <section class="card">
+          <h2>Your business</h2>
+
+          <div class="field">
+            <label>Where you are registered</label>
+            <div class="seg" role="group" aria-label="Market">
+              <button type="button" data-market="IN" aria-pressed="true">India · GST</button>
+              <button type="button" data-market="PH" aria-pressed="false">Philippines · BIR</button>
+            </div>
+          </div>
+
+          <div class="field" id="category-field">
+            <label for="category">What the business does <span class="hint">sets the default composition rate and limit</span></label>
+            <select id="category"></select>
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label for="sales">Annual sales <span class="hint">before any tax is added</span></label>
+              <div class="inp has-pre">
+                <span class="pre cursym">₹</span>
+                <input type="text" id="sales" inputmode="decimal" autocomplete="off">
+              </div>
+            </div>
+            <div class="field">
+              <label for="b2b">Sales to registered buyers <span class="hint">who claim the tax back</span></label>
+              <div class="inp has-suf">
+                <input type="text" id="b2b" inputmode="decimal" autocomplete="off">
+                <span class="suf">%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label for="purchases">Purchases from registered suppliers <span class="hint">before tax, per year</span></label>
+              <div class="inp has-pre">
+                <span class="pre cursym">₹</span>
+                <input type="text" id="purchases" inputmode="decimal" autocomplete="off">
+              </div>
+            </div>
+            <div class="field">
+              <label for="pass">Tax you can add to consumer prices <span class="hint">0% = you absorb it</span></label>
+              <div class="inp has-suf">
+                <input type="text" id="pass" inputmode="decimal" autocomplete="off">
+                <span class="suf">%</span>
+              </div>
+            </div>
+          </div>
+
+          <h2>Rates and limits — <span class="hint">check current rules</span></h2>
+          <p class="hint" id="rates-note">These are prefilled defaults, not a statement of today's law. Rates and thresholds change by notification — confirm each one on the tax authority's site or with your adviser, then correct it here and the arithmetic follows what you set.</p>
+
+          <div class="row2">
+            <div class="field">
+              <label for="flatRate"><span id="flat-name">Composition</span> rate on turnover</label>
+              <div class="inp has-suf">
+                <input type="text" id="flatRate" inputmode="decimal" autocomplete="off">
+                <span class="suf">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="limit">Turnover limit for it <span class="hint">0 = no limit</span></label>
+              <div class="inp has-pre">
+                <span class="pre cursym">₹</span>
+                <input type="text" id="limit" inputmode="decimal" autocomplete="off">
+              </div>
+            </div>
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label for="outRate"><span id="reg-name-out">GST</span> rate on your sales</label>
+              <div class="inp has-suf">
+                <input type="text" id="outRate" inputmode="decimal" autocomplete="off">
+                <span class="suf">%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="inRate"><span id="reg-name-in">GST</span> rate on your purchases</label>
+              <div class="inp has-suf">
+                <input type="text" id="inRate" inputmode="decimal" autocomplete="off">
+                <span class="suf">%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="row2">
+            <div class="field">
+              <label for="costFlat">Yearly compliance cost — <span class="flat-name">composition</span> <span class="hint">optional</span></label>
+              <div class="inp has-pre">
+                <span class="pre cursym">₹</span>
+                <input type="text" id="costFlat" inputmode="decimal" autocomplete="off" placeholder="0">
+              </div>
+            </div>
+            <div class="field">
+              <label for="costRegular">Yearly compliance cost — <span class="reg-name">regular</span> <span class="hint">optional</span></label>
+              <div class="inp has-pre">
+                <span class="pre cursym">₹</span>
+                <input type="text" id="costRegular" inputmode="decimal" autocomplete="off" placeholder="0">
+              </div>
+            </div>
+          </div>
+
+          <div class="field" id="interstate-field">
+            <label for="interstate">
+              <input type="checkbox" id="interstate">
+              I make inter-State outward supplies
+              <span class="hint">CGST Act s. 10(2)(b) bars composition</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="card sticky">
+          <h2>What to choose</h2>
+          <div class="result-primary">
+            <div class="k" id="verdict-k">Recommendation</div>
+            <div class="v" id="verdict">—</div>
+            <div class="sub" id="verdict-sub">Enter your annual sales to begin.</div>
+          </div>
+
+          <div id="errors"></div>
+
+          <table class="breakdown">
+            <thead>
+              <tr><th></th><th class="num" id="h-flat">Composition</th><th class="num" id="h-regular">Regular</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>What customers pay you</td><td class="num" id="r-receipts-flat">—</td><td class="num" id="r-receipts-reg">—</td></tr>
+              <tr><td>less Purchases, before tax</td><td class="num" id="r-purch-flat">—</td><td class="num" id="r-purch-reg">—</td></tr>
+              <tr><td>less Tax your suppliers charge you</td><td class="num" id="r-intax-flat">—</td><td class="num" id="r-intax-reg">—</td></tr>
+              <tr><td>less Tax paid to the government <span class="hint">after input credit set off</span></td><td class="num" id="r-tax-flat">—</td><td class="num" id="r-tax-reg">—</td></tr>
+              <tr><td>less Compliance cost</td><td class="num" id="r-comp-flat">—</td><td class="num" id="r-comp-reg">—</td></tr>
+              <tr class="total"><td>You keep</td><td class="num" id="r-net-flat">—</td><td class="num" id="r-net-reg">—</td></tr>
+            </tbody>
+          </table>
+
+          <table class="breakdown">
+            <thead><tr><th>Where the difference comes from</th><th class="num" id="h2-flat">Composition</th><th class="num" id="h2-regular">Regular</th></tr></thead>
+            <tbody>
+              <tr class="sub"><td>Total tax + compliance cost</td><td class="num" id="r-cost-flat">—</td><td class="num" id="r-cost-reg">—</td></tr>
+              <tr class="sub"><td>Input tax you cannot recover</td><td class="num" id="r-lost-flat">—</td><td class="num" id="r-lost-reg">—</td></tr>
+              <tr class="sub"><td>Revenue given up to hold consumer prices</td><td class="num" id="r-abs-flat">—</td><td class="num" id="r-abs-reg">—</td></tr>
+              <tr class="sub"><td>Tax your registered buyers can claim back</td><td class="num" id="r-bc-flat">—</td><td class="num" id="r-bc-reg">—</td></tr>
+            </tbody>
+          </table>
+
+          <div id="notes"></div>
+
+          <div class="btnrow">
+            <button class="btn ghost" id="print" type="button">Print / Save PDF</button>
+            <button class="btn ghost" id="reset" type="button">Reset</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="prose">
+        <h2>How it works</h2>
+        <p>Both regimes are costed over one year, on the same sales and the same purchases, and compared on a single figure: <strong>what you keep</strong> — sales, less purchases, less every tax and compliance cost either regime puts on you.</p>
+        <p>Under the <strong>flat regime</strong> (the GST Composition Scheme in India, percentage tax in the Philippines) you bill the same amounts you bill now, pay the flat rate on your whole turnover out of your own margin, and claim <em>no</em> input credit. The tax your suppliers charge you is a dead cost.</p>
+        <p>Under the <strong>regular regime</strong> the tax on your sales is a pass-through, but only for buyers who can claim it back. For <strong>registered (B2B) buyers</strong> the tax is added on top and they recover it, so your pre-tax price holds and nothing is lost. For <strong>consumers (B2C)</strong> the shelf price is usually what the market will bear: whatever share of the tax you cannot add on top comes out of the price you were already charging, so the tax is carved out of your own revenue. That carve-out is the row <em>revenue given up to hold consumer prices</em>. Against your output tax you set off the tax on your purchases; what is left of that credit is carried forward, so the tool does not count it as recovered this year.</p>
+        <p>That is why the answer turns on your <strong>buyer mix</strong>. The tool also solves for the <strong>break-even B2B share</strong> — the share of sales to registered buyers at which the regular regime catches up — by searching over the share with every other figure held where you set it.</p>
+
+        <h2>The rules behind the defaults</h2>
+        <p><strong>India — GST Composition Scheme.</strong> <strong>CGST Act s. 10</strong> lets a small supplier pay a flat percentage of turnover instead of regular GST. <strong>CGST Rules r. 7</strong> sets the rates: a manufacturer or trader of goods pays 1% of turnover (half CGST, half SGST), and a supplier of restaurant service pays 5%. A supplier of services or a mixed supplier can instead opt in under <strong>s. 10(2A)</strong>, introduced for service providers by <strong>Notification No. 2/2019-Central Tax (Rate)</strong>, at 6%. The turnover limit for the goods and restaurant options is prefilled at ₹1.5 crore and for the s. 10(2A) service option at ₹50 lakh; both are lower in some special category States, so <em>check current rules</em>. <strong>s. 10(4)</strong> is the reason input credit is lost: a composition supplier may neither collect tax from its customers nor claim input tax credit, and issues a bill of supply rather than a tax invoice — which is also why a registered buyer gets nothing to claim back from you. <strong>s. 10(2)(b)</strong> bars the scheme for a business making inter-State outward supplies; tick that box and the tool closes the option.</p>
+        <p><strong>Philippines — percentage tax vs VAT.</strong> Under the <strong>NIRC</strong> as amended by the <strong>TRAIN Act (RA 10963)</strong>, a seller whose annual gross sales or receipts do not exceed the VAT threshold in <strong>Sec. 109(BB)</strong> — prefilled at ₱3,000,000 — may stay outside VAT and pay <strong>percentage tax under Sec. 116</strong> on gross sales instead, prefilled at 3%. Above that threshold VAT registration is mandatory and <strong>Sec. 106</strong> VAT applies, prefilled at 12%, with input VAT creditable against output VAT. A non-VAT seller claims no input VAT and issues no VAT invoice, so a VAT-registered customer has nothing to claim. The percentage-tax rate has been changed temporarily before, so <em>check current rules</em> before relying on 3%.</p>
+        <p>Every rate, threshold and limit above is an editable field in the tool. None is hard-coded, and the tool makes no network call to look anything up.</p>
+
+        <details class="assumptions">
+          <summary>Assumptions &amp; accuracy</summary>
+          <p><strong>One year, one set of figures.</strong> The comparison is annual. It does not model entering or leaving a regime part-way through a year, the date the option takes effect, or a limit breached mid-year (in India the option lapses from the day turnover exceeds the limit, <strong>s. 10(3)</strong>).</p>
+          <p><strong>Annual sales</strong> is the money you take from customers when no GST or VAT is added to the bill — your present price list. The flat regime bills exactly that. The regular regime adds tax on top for registered buyers, and for consumers adds only the share you set in <em>tax you can add to consumer prices</em>.</p>
+          <p><strong>Purchases</strong> means purchases from registered suppliers that would carry creditable input tax, entered before that tax. Purchases from unregistered suppliers carry no credit and belong outside this field, as they cost the same under either regime.</p>
+          <p><strong>Unused input credit is not counted as recovered.</strong> If input tax exceeds output tax for the year, only the part set off against output tax is treated as recovered; the rest is shown as <em>input tax you cannot recover</em>. Refund of accumulated credit (for exports or an inverted rate structure) is not modelled.</p>
+          <p><strong>What is left out.</strong> Income tax of any kind, including the Philippine 8% income-tax option for small taxpayers, which is a separate choice from percentage tax vs VAT. Reverse charge. Composition on services beyond the single rate you enter. State-specific thresholds. Cess. The value of being able to issue a tax invoice, beyond the buyer-mix effect. Interest and late fees. Your own cost of capital on credit carried forward.</p>
+          <p><strong>Money is exact.</strong> Every amount is held as a whole paisa or centavo in integer arithmetic and rounded half away from zero — no binary floating point touches a currency figure. Percentages are held to three decimal places.</p>
+          <p><strong>Close calls.</strong> When the two regimes land within half a percent of sales of each other, the tool says so rather than pretending the arithmetic settles it. At that distance the non-tax differences — paperwork, the invoices your buyers want, the risk of a rate change — decide it.</p>
+        </details>
+
+        <div class="note">An aid to a conversation with your accountant, not tax advice. Confirm every rate and threshold against the current rules before you file an option.</div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>Open MSME · open-source tool for MSMEs in India &amp; the Philippines · MIT</span>
+      <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/ui.js"></script>
+  <script src="assets/decider.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
