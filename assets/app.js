@@ -9,7 +9,9 @@
   var market = "IN";
 
   var FIELDS = ["sales", "b2b", "purchases", "pass", "flatRate", "limit",
-    "outRate", "inRate", "costFlat", "costRegular"];
+    "outRate", "inRate", "costFlat", "costRegular", "exempt", "sameLine"];
+  var TICKS = ["interstate", "lowState", "specified"];
+  var shownCategory = ""; // the category the form was last set up for
 
   function byId(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -55,23 +57,48 @@
     byId("h2-regular").textContent = m.regular;
     byId("category-field").hidden = !m.categories;
     byId("interstate-field").hidden = market !== "IN";
+    byId("exempt-field").hidden = market !== "IN";
     fillCategories();
     if (prefill) {
       var d = m.defaults;
       FIELDS.forEach(function (k) { byId(k).value = d[k] || ""; });
       if (m.categories) byId("category").value = d.category;
-      byId("interstate").checked = false;
+      TICKS.forEach(function (k) { byId(k).checked = false; });
+      shownCategory = m.categories ? d.category : "";
     }
+    showCategoryFields();
   }
 
-  // Picking a category resets only the two figures it governs.
+  function chosen() { return (MARKETS[market].categories || {})[byId("category").value] || {}; }
+
+  function showCategoryFields() {
+    var c = chosen();
+    byId("state-field").hidden = !c.lowLimit;
+    byId("specified-field").hidden = !c.noCredit;
+    byId("sameline-field").hidden = !c.noCredit || byId("specified").checked;
+  }
+
+  // Picking a category resets only the figures it governs. The GST rate on sales is one of them
+  // only for a restaurant, so it is reset on the way into and out of that category.
   function applyCategory() {
-    var cats = MARKETS[market].categories;
-    if (!cats) return;
-    var c = cats[byId("category").value];
-    if (!c) return;
+    var c = chosen(), was = MARKETS[market].categories[shownCategory] || {};
     byId("flatRate").value = c.flatRate;
-    byId("limit").value = c.limit;
+    applyState();
+    if (c.noCredit || was.noCredit) {
+      byId("specified").checked = false;
+      byId("sameLine").value = "";
+      byId("outRate").value = c.regularRate || MARKETS[market].defaults.outRate;
+    }
+    shownCategory = byId("category").value;
+    showCategoryFields();
+  }
+  function applyState() {
+    var c = chosen();
+    byId("limit").value = c.lowLimit && byId("lowState").checked ? c.lowLimit : c.limit;
+  }
+  function applySpecified() {
+    byId("outRate").value = byId("specified").checked ? D.SPECIFIED_RATE : D.RESTAURANT_RATE;
+    showCategoryFields();
   }
 
   /* ---------- rendering ---------- */
@@ -118,13 +145,14 @@
         (market === "IN" ? "regular GST applies." : "VAT registration is mandatory.");
     }
     if (reason === "interstate") {
-      return "You make inter-State outward supplies, which CGST Act s. 10(2)(b) bars from the composition scheme.";
+      return "You make inter-State outward supplies, which CGST Act s. 10(2)(c) bars from the composition scheme.";
     }
     return reason;
   }
 
   function render() {
-    var raw = { market: market, interstate: byId("interstate").checked };
+    var raw = { market: market, interstate: byId("interstate").checked,
+      category: byId("category").value, specified: byId("specified").checked };
     FIELDS.forEach(function (k) { raw[k] = byId(k).value; });
 
     var parsed = D.parseInputs(raw);
@@ -166,6 +194,25 @@
 
     var notes = byId("notes");
     notes.textContent = "";
+
+    var lowLimit = chosen().lowLimit;
+    if (!r.forced && lowLimit && !byId("lowState").checked && inp.sales > D.parseMoney(lowLimit)) {
+      notes.appendChild(el("p", "note", "Are you registered in " + D.LOW_STATES + "? There the limit is ₹" + lowLimit +
+        ", and at these sales composition is closed to you. Tick the State box if so."));
+    }
+    if (D.creditBarred(inp)) {
+      notes.appendChild(el("p", "hint", "A restaurant outside specified premises charges " + D.RESTAURANT_RATE +
+        "% under regular GST and cannot choose " + D.SPECIFIED_RATE + "% with credit. " + money(r.regular.unrecovered) +
+        " of the tax on your purchases is a cost under regular GST too."));
+      if (inp.outRate !== D.parseRate(D.RESTAURANT_RATE)) {
+        notes.appendChild(el("p", "note", "You entered " + D.formatRate(inp.outRate) + "% as the GST rate on your sales. Check it: the rate is " +
+          D.RESTAURANT_RATE + "% unless you are at specified premises."));
+      }
+    }
+    if (market === "PH") {
+      notes.appendChild(el("p", "hint", "Self-employed and choosing the 8% income tax? It replaces percentage tax as well as the graduated income tax, so set the " +
+        "percentage tax rate to 0. Then compare income tax separately: this tool leaves it out on both sides, and the 8% is not open to a VAT-registered seller."));
+    }
 
     if (!r.forced) {
       var be = r.breakEven;
@@ -217,6 +264,8 @@
     byId("category").addEventListener("change", function () { applyCategory(); render(); });
     FIELDS.forEach(function (k) { byId(k).addEventListener("input", render); });
     byId("interstate").addEventListener("change", render);
+    byId("lowState").addEventListener("change", function () { applyState(); render(); });
+    byId("specified").addEventListener("change", function () { applySpecified(); render(); });
     byId("print").addEventListener("click", function () { window.print(); });
     byId("reset").addEventListener("click", function () { applyMarket(true); render(); });
     render();

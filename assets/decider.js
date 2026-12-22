@@ -11,6 +11,21 @@
   var MAX_MONEY = 10n ** 15n;  // 10 lakh crore paise: far beyond any small business
   var CLOSE_DIVISOR = 200n;    // "close call" = the two options differ by <= 0.5% of sales
 
+  // Turnover limits under CGST Act s. 10(1): Rs 1.5 crore, but Rs 75 lakh for a business registered
+  // in one of eight States. Notification 14/2019-Central Tax, 7 March 2019, in force 1 April 2019:
+  // https://www.gstcouncil.gov.in/sites/default/files/2024-05/notfctn-14-central-tax-english-2019.pdf
+  // The Rs 50 lakh limit of s. 10(2A) is the same in every State.
+  var LIMIT = "1,50,00,000", LOW_LIMIT = "75,00,000";
+  var LOW_STATES = "Arunachal Pradesh, Manipur, Meghalaya, Mizoram, Nagaland, Sikkim, Tripura or Uttarakhand";
+
+  // Regular GST on a restaurant: 5% without input credit, or 18% with it at specified premises only
+  // (Notification 11/2017-Central Tax (Rate), as amended). From 1 November 2026 one credit is allowed
+  // at 5%: tax on restaurant service bought from another restaurant that is not at specified premises,
+  // which is itself charged at 5%. Notification 06/2026-Central Tax (Rate), item 7(ii):
+  // https://www.caalley.com/gst26/cgst-rate-notification-06.pdf
+  var RESTAURANT_RATE = "5", SPECIFIED_RATE = "18";
+  var SAME_LINE_RATE = 5n * RS;
+
   // Prefilled rates and limits. Every one is shown in an editable field labelled
   // "check current rules": they are defaults, not a statement of today's law.
   var MARKETS = {
@@ -19,15 +34,17 @@
       flat: "Composition", regular: "Regular",
       // mid-sentence forms: lower-casing an acronym like VAT reads badly
       flatLower: "composition", regularLower: "regular GST",
+      // flatOnTaxable: the flat rate is charged on taxable sales only, not on all turnover
+      // (CGST Rules r. 7, "any other supplier"). regularRate + noCredit: see RESTAURANT_RATE.
       categories: {
-        trader: { label: "Trader (buys and resells goods)", flatRate: "1", limit: "1,50,00,000" },
-        manufacturer: { label: "Manufacturer", flatRate: "1", limit: "1,50,00,000" },
-        restaurant: { label: "Restaurant (no alcohol served)", flatRate: "5", limit: "1,50,00,000" },
+        trader: { label: "Trader (buys and resells goods)", flatRate: "1", limit: LIMIT, lowLimit: LOW_LIMIT, flatOnTaxable: true },
+        manufacturer: { label: "Manufacturer", flatRate: "1", limit: LIMIT, lowLimit: LOW_LIMIT },
+        restaurant: { label: "Restaurant (no alcohol served)", flatRate: "5", limit: LIMIT, lowLimit: LOW_LIMIT, regularRate: RESTAURANT_RATE, noCredit: true },
         services: { label: "Service provider or mixed supplier", flatRate: "6", limit: "50,00,000" }
       },
       defaults: {
         category: "trader", sales: "60,00,000", b2b: "20", outRate: "18", purchases: "42,00,000",
-        inRate: "18", flatRate: "1", limit: "1,50,00,000", pass: "0", costFlat: "", costRegular: ""
+        inRate: "18", flatRate: "1", limit: LIMIT, pass: "0", costFlat: "", costRegular: ""
       }
     },
     PH: {
@@ -92,6 +109,12 @@
   // share of sales as a rate (3 dp); 0 when sales is 0
   function shareOf(part, whole) { return whole > 0n ? divRound(part * HUNDRED, whole) : 0n; }
 
+  function category(inp) {
+    var cats = (MARKETS[inp.market] || {}).categories;
+    return (cats && cats[inp.category]) || {};
+  }
+  function creditBarred(inp) { return !!category(inp).noCredit && !inp.specified; }
+
   /* The two regimes, for one year.
      `sales` is what customers pay when no GST/VAT is added to the bill.
      Flat (Composition / percentage tax): bill the same amounts, pay flatRate on turnover out of
@@ -100,12 +123,20 @@
        holds. B2C buyers pay the same shelf price unless `pass` (share of the tax that can be
        added on top) is above zero, so the tax inside that price comes out of the seller's
        revenue. Input tax on purchases is credited against output tax; credit above the year's
-       output tax is carried forward and is NOT counted as recovered. */
+       output tax is carried forward and is NOT counted as recovered.
+     Exempt sales carry no output tax, and a trader's flat rate skips them. A restaurant outside
+     specified premises gets credit only on `sameLine`, restaurant service it bought in. */
   function compute(inp) {
     var sales = inp.sales, purchases = inp.purchases;
+    var exempt = inp.exempt || 0n, taxable = sales - exempt;
     var inputTax = pct(purchases, inp.inRate);
+    var creditable = inputTax;
+    if (creditBarred(inp)) {
+      var sameLineTax = pct(inp.sameLine || 0n, SAME_LINE_RATE);
+      creditable = sameLineTax < inputTax ? sameLineTax : inputTax;
+    }
 
-    var flatTax = pct(sales, inp.flatRate);
+    var flatTax = pct(category(inp).flatOnTaxable ? taxable : sales, inp.flatRate);
     var flat = {
       receipts: sales, outputTax: 0n, creditUsed: 0n, taxPaid: flatTax, inputTax: inputTax,
       unrecovered: inputTax, buyerCredit: 0n, purchases: purchases, compliance: inp.costFlat,
@@ -113,17 +144,17 @@
     };
     flat.net = sales - purchases - flat.taxCost - flat.compliance;
 
-    var b2b = pct(sales, inp.b2bShare);
-    var b2c = sales - b2b;
+    var b2b = pct(taxable, inp.b2bShare);
+    var b2c = taxable - b2b;
     var b2cGross = b2c + pct(pct(b2c, inp.outRate), inp.pass);          // what B2C customers pay
     var b2cTaxable = divRound(b2cGross * HUNDRED, HUNDRED + inp.outRate); // tax-inclusive -> pre-tax
     var b2bTax = pct(b2b, inp.outRate);
     var outputTax = b2bTax + (b2cGross - b2cTaxable);
-    var creditUsed = inputTax < outputTax ? inputTax : outputTax;
+    var creditUsed = creditable < outputTax ? creditable : outputTax;
     var absorbed = b2c - b2cTaxable; // revenue given up to keep B2C prices where they are
     var regular = {
       b2b: b2b, b2c: b2c, b2cGross: b2cGross, b2cTaxable: b2cTaxable, absorbed: absorbed,
-      receipts: b2b + b2bTax + b2cGross, outputTax: outputTax, creditUsed: creditUsed,
+      receipts: exempt + b2b + b2bTax + b2cGross, outputTax: outputTax, creditUsed: creditUsed,
       taxPaid: outputTax - creditUsed, inputTax: inputTax, unrecovered: inputTax - creditUsed,
       buyerCredit: b2bTax, purchases: purchases, compliance: inp.costRegular,
       taxCost: absorbed + (inputTax - creditUsed)
@@ -203,13 +234,25 @@
       pass: rate("pass", "Pass-through to B2C prices"),
       costFlat: money("costFlat", "Compliance cost (" + MARKETS[market].flat + ")"),
       costRegular: money("costRegular", "Compliance cost (" + MARKETS[market].regular + ")"),
-      interstate: market === "IN" && !!raw.interstate
+      interstate: market === "IN" && !!raw.interstate,
+      category: market === "IN" ? raw.category || "" : "",
+      specified: false, exempt: 0n, sameLine: 0n
     };
+    if (market === "IN") {
+      value.exempt = money("exempt", "Exempt sales");
+      if (value.exempt > value.sales) errors.push("Exempt sales: cannot be more than annual sales");
+      value.specified = !!category(value).noCredit && !!raw.specified;
+      if (creditBarred(value)) {
+        value.sameLine = money("sameLine", "Restaurant service bought in");
+        if (value.sameLine > value.purchases) errors.push("Restaurant service bought in: cannot be more than your purchases");
+      }
+    }
     return { value: errors.length ? null : value, errors: errors };
   }
 
   var api = {
-    RS: RS, HUNDRED: HUNDRED, MARKETS: MARKETS,
+    RS: RS, HUNDRED: HUNDRED, MARKETS: MARKETS, LOW_STATES: LOW_STATES,
+    RESTAURANT_RATE: RESTAURANT_RATE, SPECIFIED_RATE: SPECIFIED_RATE, creditBarred: creditBarred,
     parseMoney: parseMoney, parseRate: parseRate, divRound: divRound, pct: pct,
     formatMoney: formatMoney, formatRate: formatRate, shareOf: shareOf,
     compute: compute, breakEven: breakEven, eligibility: eligibility, decide: decide,

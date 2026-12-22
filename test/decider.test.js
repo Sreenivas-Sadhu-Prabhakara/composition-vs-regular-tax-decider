@@ -23,7 +23,8 @@ const IN_TRADER = {
   pass: 0n,
   costFlat: 0n,
   costRegular: 0n,
-  interstate: false
+  interstate: false,
+  category: "trader", specified: false, exempt: 0n, sameLine: 0n
 };
 
 const PH_RETAILER = {
@@ -38,7 +39,8 @@ const PH_RETAILER = {
   pass: 0n,
   costFlat: 0n,
   costRegular: 0n,
-  interstate: false
+  interstate: false,
+  category: "", specified: false, exempt: 0n, sameLine: 0n
 };
 
 /* ---------------- parsing ---------------- */
@@ -291,7 +293,7 @@ test("identical regimes are a tie, not a recommendation", () => {
 
 test("parseInputs turns form strings into exact integers", () => {
   const out = D.parseInputs({
-    market: "IN", sales: "60,00,000", b2b: "20", outRate: "18", purchases: "42,00,000",
+    market: "IN", category: "trader", sales: "60,00,000", b2b: "20", outRate: "18", purchases: "42,00,000",
     inRate: "18", flatRate: "1", limit: "1,50,00,000", pass: "0", costFlat: "", costRegular: ""
   });
   assert.deepEqual(out.errors, []);
@@ -358,4 +360,89 @@ test("every market default parses, and every Indian category has a rate and a li
     }
     assert.ok(m.categories[m.defaults.category], "default category exists");
   }
+});
+
+/* ---------------- the rules corrected on 22 December 2026 ---------------- */
+
+const RESTAURANT = Object.assign({}, IN_TRADER, {
+  category: "restaurant", b2bShare: 0n, outRate: P(5), purchases: M(2400000), inRate: P(5), flatRate: P(5)
+});
+
+test("a restaurant under regular GST gets no input credit at 5%", () => {
+  const r = D.decide(RESTAURANT);
+  assert.equal(r.flat.net, M(3180000));       // 60,00,000 - 24,00,000 - 1,20,000 - 3,00,000
+  assert.equal(r.regular.creditUsed, 0n);
+  assert.equal(r.regular.unrecovered, M(120000));
+  assert.equal(r.regular.net, 319428571n);    // 60,00,000 / 1.05 - 25,20,000
+  assert.equal(r.winner, "regular");
+  // the 5% added to the bill
+  assert.equal(D.compute(Object.assign({}, RESTAURANT, { pass: HUNDRED })).regular.net, M(3480000));
+});
+
+test("a restaurant's one credit is 5% of the restaurant service it buys in", () => {
+  const { regular } = D.compute(Object.assign({}, RESTAURANT, { sameLine: M(400000) }));
+  assert.equal(regular.creditUsed, M(20000));
+  assert.equal(regular.net, 319428571n + M(20000));
+  // never more than the tax the suppliers charged
+  const none = D.compute(Object.assign({}, RESTAURANT, { sameLine: M(400000), inRate: 0n }));
+  assert.equal(none.regular.creditUsed, 0n);
+});
+
+test("at specified premises a restaurant takes full credit", () => {
+  const { regular, flat } = D.compute(Object.assign({}, RESTAURANT, { specified: true, outRate: P(18), sameLine: M(400000) }));
+  assert.equal(regular.creditUsed, M(120000));
+  assert.equal(regular.unrecovered, 0n);
+  assert.equal(flat.taxPaid, M(300000));
+});
+
+test("a trader's 1% skips exempt sales; a manufacturer's and a restaurant's does not", () => {
+  const exempt = M(4000000);
+  const trader = D.compute(Object.assign({}, IN_TRADER, { exempt }));
+  assert.equal(trader.flat.taxPaid, M(20000));          // 1% of 20,00,000
+  assert.equal(trader.flat.receipts, M(6000000));
+  for (const [category, tax] of [["manufacturer", 60000], ["restaurant", 60000], ["services", 60000]]) {
+    assert.equal(D.compute(Object.assign({}, IN_TRADER, { category, exempt })).flat.taxPaid, M(tax), category);
+  }
+  // regular GST: no tax on the exempt part either
+  assert.equal(trader.regular.b2b, M(400000));          // 20% of the taxable 20,00,000
+  assert.equal(trader.regular.buyerCredit, M(72000));
+  assert.equal(trader.regular.b2cTaxable, 135593220n);  // 16,00,000 inclusive of 18%
+  for (const side of [trader.flat, trader.regular]) {
+    assert.equal(side.receipts - side.purchases - side.inputTax - side.taxPaid - side.compliance, side.net);
+  }
+  // exempt sales still count towards the turnover limit
+  assert.deepEqual(D.eligibility(Object.assign({}, IN_TRADER, { exempt, limit: M(5000000) })), ["over-limit"]);
+});
+
+test("the lower State limit applies to goods and restaurants, not to s. 10(2A) services", () => {
+  const c = D.MARKETS.IN.categories;
+  for (const key of ["trader", "manufacturer", "restaurant"]) {
+    assert.equal(D.parseMoney(c[key].limit), M(15000000), key);
+    assert.equal(D.parseMoney(c[key].lowLimit), M(7500000), key);
+  }
+  assert.equal(D.parseMoney(c.services.limit), M(5000000));
+  assert.equal(c.services.lowLimit, undefined);
+  assert.equal(D.LOW_STATES.split(/, | or /).length, 8);
+  const at = Object.assign({}, IN_TRADER, { limit: D.parseMoney(c.trader.lowLimit), sales: M(7500000) });
+  assert.deepEqual(D.eligibility(at), []);
+  assert.deepEqual(D.eligibility(Object.assign({}, at, { sales: M(7500000) + 1n })), ["over-limit"]);
+});
+
+test("parseInputs reads the new fields only where they apply", () => {
+  const raw = {
+    market: "IN", category: "restaurant", sales: "60,00,000", b2b: "0", outRate: "5", purchases: "24,00,000",
+    inRate: "5", flatRate: "5", limit: "", pass: "0", exempt: "1,000", sameLine: "4,00,000"
+  };
+  const v = D.parseInputs(raw).value;
+  assert.equal(v.exempt, M(1000));
+  assert.equal(v.sameLine, M(400000));
+  assert.equal(D.parseInputs(Object.assign({}, raw, { specified: true })).value.sameLine, 0n);
+  const trader = D.parseInputs(Object.assign({}, raw, { category: "trader", specified: true })).value;
+  assert.equal(trader.sameLine, 0n);
+  assert.equal(trader.specified, false);
+  const ph = D.parseInputs(Object.assign({}, raw, { market: "PH" })).value;
+  assert.equal(ph.exempt, 0n);
+  assert.equal(ph.category, "");
+  assert.match(D.parseInputs(Object.assign({}, raw, { exempt: "70,00,000" })).errors.join(), /Exempt sales/);
+  assert.match(D.parseInputs(Object.assign({}, raw, { sameLine: "25,00,000" })).errors.join(), /bought in/);
 });
