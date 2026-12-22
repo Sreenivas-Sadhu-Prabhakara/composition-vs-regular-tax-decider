@@ -36,11 +36,14 @@
       flatLower: "composition", regularLower: "regular GST",
       // flatOnTaxable: the flat rate is charged on taxable sales only, not on all turnover
       // (CGST Rules r. 7, "any other supplier"). regularRate + noCredit: see RESTAURANT_RATE.
+      // b2b: a registered buyer of restaurant food mostly cannot claim its GST, CGST Act s. 17(5)(b):
+      // https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_CGST_act/active/chapter5/section17_v1.00.html
+      // interstateRule: the clause that bars inter-State supplies, s. 10(2)(c) unless given.
       categories: {
         trader: { label: "Trader (buys and resells goods)", flatRate: "1", limit: LIMIT, lowLimit: LOW_LIMIT, flatOnTaxable: true },
         manufacturer: { label: "Manufacturer", flatRate: "1", limit: LIMIT, lowLimit: LOW_LIMIT },
-        restaurant: { label: "Restaurant (no alcohol served)", flatRate: "5", limit: LIMIT, lowLimit: LOW_LIMIT, regularRate: RESTAURANT_RATE, noCredit: true },
-        services: { label: "Service provider or mixed supplier", flatRate: "6", limit: "50,00,000" }
+        restaurant: { label: "Restaurant (no alcohol served)", flatRate: "5", limit: LIMIT, lowLimit: LOW_LIMIT, regularRate: RESTAURANT_RATE, noCredit: true, b2b: "0" },
+        services: { label: "Service provider or mixed supplier", flatRate: "6", limit: "50,00,000", interstateRule: "s. 10(2A)(b)" }
       },
       defaults: {
         category: "trader", sales: "60,00,000", b2b: "20", outRate: "18", purchases: "42,00,000",
@@ -189,6 +192,16 @@
     return reasons;
   }
 
+  // Conditions of the composition scheme that these figures cannot settle: the user is asked.
+  function cautions(inp) {
+    var c = category(inp), out = [];
+    if (eligibility(inp).length) return out;
+    if (c.lowLimit && !inp.lowState && inp.sales > parseMoney(c.lowLimit)) out.push("state");
+    if (inp.specified) out.push("hotel");
+    if (inp.category === "manufacturer") out.push("notified-goods");
+    return out;
+  }
+
   function decide(inp) {
     var r = compute(inp);
     var reasons = eligibility(inp);
@@ -236,6 +249,7 @@
       costRegular: money("costRegular", "Compliance cost (" + MARKETS[market].regular + ")"),
       interstate: market === "IN" && !!raw.interstate,
       category: market === "IN" ? raw.category || "" : "",
+      lowState: market === "IN" && !!raw.lowState,
       specified: false, exempt: 0n, sameLine: 0n
     };
     if (market === "IN") {
@@ -255,7 +269,7 @@
     RESTAURANT_RATE: RESTAURANT_RATE, SPECIFIED_RATE: SPECIFIED_RATE, creditBarred: creditBarred,
     parseMoney: parseMoney, parseRate: parseRate, divRound: divRound, pct: pct,
     formatMoney: formatMoney, formatRate: formatRate, shareOf: shareOf,
-    compute: compute, breakEven: breakEven, eligibility: eligibility, decide: decide,
+    compute: compute, breakEven: breakEven, eligibility: eligibility, cautions: cautions, decide: decide,
     parseInputs: parseInputs
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

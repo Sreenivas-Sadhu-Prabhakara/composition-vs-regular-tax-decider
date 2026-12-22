@@ -1,1 +1,4 @@
 :root{--tool:#6d28d9}
+
+/* Two money columns up to a crore fit beside their label on a phone. */
+@media (max-width: 480px) { .breakdown .num { font-size: .72rem; padding-left: 0; padding-right: 2px; } }

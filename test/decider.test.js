@@ -24,7 +24,7 @@ const IN_TRADER = {
   costFlat: 0n,
   costRegular: 0n,
   interstate: false,
-  category: "trader", specified: false, exempt: 0n, sameLine: 0n
+  category: "trader", lowState: false, specified: false, exempt: 0n, sameLine: 0n
 };
 
 const PH_RETAILER = {
@@ -445,4 +445,23 @@ test("parseInputs reads the new fields only where they apply", () => {
   assert.equal(ph.category, "");
   assert.match(D.parseInputs(Object.assign({}, raw, { exempt: "70,00,000" })).errors.join(), /Exempt sales/);
   assert.match(D.parseInputs(Object.assign({}, raw, { sameLine: "25,00,000" })).errors.join(), /bought in/);
+});
+
+test("a restaurant starts with no buyers who claim the GST back", () => {
+  // CGST Act s. 17(5)(b). At 20% the tool found Rs 57,143 a year for regular GST that is not there.
+  assert.equal(D.MARKETS.IN.categories.restaurant.b2b, "0");
+  const at = (b2bShare) => D.compute(Object.assign({}, RESTAURANT, { b2bShare })).regular.net;
+  assert.equal(at(P(20)) - at(0n), 5714286n);
+});
+
+test("composition conditions the figures cannot settle are asked about", () => {
+  const ask = (o) => D.cautions(Object.assign({}, IN_TRADER, { limit: M(15000000) }, o));
+  assert.deepEqual(ask({ sales: M(7500000) }), []);
+  assert.deepEqual(ask({ sales: M(7500000) + 1n }), ["state"]);
+  assert.deepEqual(ask({ sales: M(7500000) + 1n, lowState: true }), []);
+  assert.deepEqual(ask({ category: "restaurant", specified: true }), ["hotel"]);
+  assert.deepEqual(ask({ category: "manufacturer" }), ["notified-goods"]);
+  assert.deepEqual(ask({ category: "manufacturer", interstate: true }), []); // already closed
+  assert.deepEqual(D.cautions(Object.assign({}, PH_RETAILER, { sales: M(9000000), limit: 0n })), []);
+  assert.equal(D.MARKETS.IN.categories.services.interstateRule, "s. 10(2A)(b)");
 });

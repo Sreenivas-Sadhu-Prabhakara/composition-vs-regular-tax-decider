@@ -78,8 +78,8 @@
     byId("sameline-field").hidden = !c.noCredit || byId("specified").checked;
   }
 
-  // Picking a category resets only the figures it governs. The GST rate on sales is one of them
-  // only for a restaurant, so it is reset on the way into and out of that category.
+  // Picking a category resets only the figures it governs. The GST rate on sales and the buyer mix
+  // are among them only for a restaurant, so they are reset on the way into and out of that category.
   function applyCategory() {
     var c = chosen(), was = MARKETS[market].categories[shownCategory] || {};
     byId("flatRate").value = c.flatRate;
@@ -88,6 +88,7 @@
       byId("specified").checked = false;
       byId("sameLine").value = "";
       byId("outRate").value = c.regularRate || MARKETS[market].defaults.outRate;
+      byId("b2b").value = c.b2b || MARKETS[market].defaults.b2b;
     }
     shownCategory = byId("category").value;
     showCategoryFields();
@@ -135,7 +136,22 @@
   function blank() {
     ROWS.forEach(function (row) { byId(row[0]).textContent = "—"; byId(row[1]).textContent = "—"; });
     byId("notes").textContent = "";
+    byId("cautions").textContent = "";
   }
+
+  var CAUTIONS = {
+    state: function () {
+      return "Are you registered in " + D.LOW_STATES + "? There the limit is ₹" + chosen().lowLimit +
+        ", and at these sales composition is closed to you. Tick the State box if so.";
+    },
+    hotel: function () {
+      return "Does the same business let the rooms? Room rent is another service, and composition allows other services only up to 10% of last year's " +
+        "turnover in the State or ₹5 lakh, whichever is higher (CGST Act s. 10(1), second proviso). Above that, composition is closed to you.";
+    },
+    "notified-goods": function () {
+      return "Do you make ice cream, pan masala, tobacco, aerated water, or bricks and roofing tiles? Their makers cannot use composition (CGST Act s. 10(2)(e)).";
+    }
+  };
 
   function reasonText(reason, inp) {
     var m = MARKETS[market];
@@ -145,14 +161,14 @@
         (market === "IN" ? "regular GST applies." : "VAT registration is mandatory.");
     }
     if (reason === "interstate") {
-      return "You make inter-State outward supplies, which CGST Act s. 10(2)(c) bars from the composition scheme.";
+      return "You make inter-State outward supplies, which CGST Act " + (chosen().interstateRule || "s. 10(2)(c)") + " bars from the composition scheme.";
     }
     return reason;
   }
 
   function render() {
     var raw = { market: market, interstate: byId("interstate").checked,
-      category: byId("category").value, specified: byId("specified").checked };
+      category: byId("category").value, lowState: byId("lowState").checked, specified: byId("specified").checked };
     FIELDS.forEach(function (k) { raw[k] = byId(k).value; });
 
     var parsed = D.parseInputs(raw);
@@ -192,13 +208,17 @@
         D.formatRate(r.advantageShare) + "% of sales.";
     }
 
+    // Right under the verdict: on a phone the notes come after two tables.
+    var cautions = D.cautions(inp);
+    byId("cautions").textContent = "";
+    cautions.forEach(function (k) { byId("cautions").appendChild(el("p", "note", CAUTIONS[k]())); });
+    if (cautions.length && r.winner === "flat") byId("verdict-sub").textContent += " First check what is asked below.";
+
     var notes = byId("notes");
     notes.textContent = "";
-
-    var lowLimit = chosen().lowLimit;
-    if (!r.forced && lowLimit && !byId("lowState").checked && inp.sales > D.parseMoney(lowLimit)) {
-      notes.appendChild(el("p", "note", "Are you registered in " + D.LOW_STATES + "? There the limit is ₹" + lowLimit +
-        ", and at these sales composition is closed to you. Tick the State box if so."));
+    if (chosen().noCredit) {
+      notes.appendChild(el("p", "hint", "A business customer mostly cannot claim back the GST on food (CGST Act s. 17(5)(b)), so the share of sales " +
+        "to registered buyers starts at 0%. Count only buyers who resell the food, or who must by law feed their staff."));
     }
     if (D.creditBarred(inp)) {
       notes.appendChild(el("p", "hint", "A restaurant outside specified premises charges " + D.RESTAURANT_RATE +
@@ -209,7 +229,7 @@
           D.RESTAURANT_RATE + "% unless you are at specified premises."));
       }
     }
-    if (market === "PH") {
+    if (market === "PH" && !r.forced) { // above the VAT threshold the 8% is closed too
       notes.appendChild(el("p", "hint", "Self-employed and choosing the 8% income tax? It replaces percentage tax as well as the graduated income tax, so set the " +
         "percentage tax rate to 0. Then compare income tax separately: this tool leaves it out on both sides, and the 8% is not open to a VAT-registered seller."));
     }
